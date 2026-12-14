@@ -1,0 +1,73 @@
+# Full Redash stack + a synthetic analytics database.
+# Usage: ./docker/setup.sh   (first run)   then   docker compose -f docker/docker-compose.yml up -d
+x-redash: &redash
+  image: redash/redash:10.1.0.b50633
+  depends_on: [redash-db, redis]
+  environment: &redash-env
+    PYTHONUNBUFFERED: "0"
+    REDASH_LOG_LEVEL: INFO
+    REDASH_REDIS_URL: redis://redis:6379/0
+    REDASH_DATABASE_URL: postgresql://postgres:postgres@redash-db/postgres
+    REDASH_COOKIE_SECRET: change-me-demo-cookie-secret
+    REDASH_SECRET_KEY: change-me-demo-secret-key
+  restart: unless-stopped
+
+services:
+  server:
+    <<: *redash
+    command: server
+    ports: ["5000:5000"]
+    environment:
+      <<: *redash-env
+      REDASH_WEB_WORKERS: 2
+  scheduler:
+    <<: *redash
+    command: scheduler
+  scheduled_worker:
+    <<: *redash
+    command: worker
+    environment:
+      <<: *redash-env
+      QUEUES: "scheduled_queries,schemas"
+      WORKERS_COUNT: 1
+  adhoc_worker:
+    <<: *redash
+    command: worker
+    environment:
+      <<: *redash-env
+      QUEUES: "queries"
+      WORKERS_COUNT: 2
+  worker:
+    <<: *redash
+    command: worker
+    environment:
+      <<: *redash-env
+      QUEUES: "periodic emails default"
+      WORKERS_COUNT: 1
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  # Redash's own metadata database
+  redash-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes: [redash-db:/var/lib/postgresql/data]
+    restart: unless-stopped
+
+  # The "company" database the assistant is allowed to read (synthetic data)
+  analytics-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: analytics
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ../demo/seed.sql:/docker-entrypoint-initdb.d/01_seed.sql:ro
+      - ./readonly_role.sql:/docker-entrypoint-initdb.d/02_readonly.sql:ro
+    ports: ["5433:5432"]
+    restart: unless-stopped
+
+volumes:
+  redash-db:

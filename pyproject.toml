@@ -1,0 +1,31 @@
+[project]
+name = "redash-mcp-gateway"
+version = "0.1.0"
+description = "A safe MCP gateway that lets LLMs query company data through Redash — read-only SQL, automatic PII masking, and audit logging."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Chaewon Do" }]
+dependencies = [
+    "mcp[cli]>=1.20,<2",
+    "httpx>=0.27",
+    "sqlglot>=25",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+redash-mcp-gateway = "redash_mcp_gateway.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/redash_mcp_gateway"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["src", "."]
